@@ -6,6 +6,7 @@ use crate::icon::{self, Light};
 use crate::wake;
 use anyhow::Result;
 use kybersync_client::progress::{self, Direction, SyncProgress};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -52,10 +53,10 @@ impl Tray {
         let (tx, rx) = channel();
         {
             let tx = tx.clone();
-            MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+            MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
                 let _ = tx.send(Event::Menu(e.id));
                 wake::wake();
-            }));
+            })));
         }
         {
             let tx = tx.clone();
