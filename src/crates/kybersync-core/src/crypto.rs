@@ -8,7 +8,7 @@
 //! | key derivation                   | BLAKE3 `derive_key` (domain-separated)         |
 //! | chunk ids (dedup)                | keyed BLAKE3 (server can't confirm content)    |
 //! | vault key → device key wrapping  | hybrid ML-KEM-1024 + X25519 (X-Wing style)     |
-//! | device → server authentication   | ML-DSA-65 signatures (FIPS 204)                |
+//! | device → server authentication   | ML-DSA-65 signatures, hedged (FIPS 204)        |
 //! | recovery password                | Argon2id (256 MiB, t=3, p=4)                   |
 //!
 //! Symmetric 256-bit primitives keep ≥128-bit security against Grover; the
@@ -427,13 +427,14 @@ impl DeviceSecret {
         Ok(DevicePublic { kem_pk, x25519_pk, sig_pk })
     }
 
-    /// ML-DSA-65 signature (deterministic variant, FIPS 204 §3.4) with a
-    /// context string for domain separation.
+    /// ML-DSA-65 signature (hedged variant, FIPS 204 §3.4: fresh OS randomness
+    /// mixed with the key, which resists side-channel and fault attacks better
+    /// than the deterministic one) with a context string for domain separation.
     pub fn sign(&self, ctx: &[u8], msg: &[u8]) -> Result<Vec<u8>> {
         let sig = self
             .signer()?
-            .sign_deterministic(msg, ctx)
-            .map_err(|_| Error::InvalidKey("signing context too long"))?;
+            .sign_randomized(msg, ctx, &mut getrandom::SysRng)
+            .map_err(|_| Error::InvalidKey("signing context too long or OS RNG unavailable"))?;
         Ok(sig.encode().to_vec())
     }
 }
@@ -742,6 +743,10 @@ mod tests {
         assert!(verify(&public.sig_pk, b"ctx", b"msg", &sig));
         assert!(!verify(&public.sig_pk, b"ctx2", b"msg", &sig));
         assert!(!verify(&public.sig_pk, b"ctx", b"msg2", &sig));
+        // Hedged: signing the same message twice gives two different, valid signatures.
+        let again = dev.sign(b"ctx", b"msg").unwrap();
+        assert_ne!(sig, again);
+        assert!(verify(&public.sig_pk, b"ctx", b"msg", &again));
     }
 
     #[test]
