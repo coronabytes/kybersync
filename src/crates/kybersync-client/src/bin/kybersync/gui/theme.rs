@@ -262,14 +262,15 @@ fn style(s: &mut egui::Style, p: &Palette) {
     v.extreme_bg_color = p.field;
     v.text_edit_bg_color = Some(p.field);
     v.faint_bg_color = p.stripe;
-    v.code_bg_color = p.raised;
+    v.code.bg_color = p.raised;
     v.hyperlink_color = p.accent;
     v.warn_fg_color = p.warn;
     v.error_fg_color = p.danger;
     v.selection.bg_fill = tint(p.accent, if p.dark { 80 } else { 60 });
     v.selection.stroke = Stroke::new(1.0, p.text);
     // Form grids stay plain; tables that want stripes (the device list) ask.
-    v.striped = false;
+    v.grid.striped = false;
+    v.table.striped = false;
     v.interact_cursor = Some(egui::CursorIcon::PointingHand);
 
     let r = CornerRadius::same(RADIUS);
